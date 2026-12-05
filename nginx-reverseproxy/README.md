@@ -13,6 +13,8 @@ Video: https://youtu.be/DyXl4c2XN-o
 
 You can still install Nginx on a Linux Server that is not running Ubuntu, however, this may require different commands!
 
+`sudo apt install nginx` on Ubuntu 20.04 and 22.04 is nginx 1.18. Step 6 uses `ssl_protocols` on that build. It does not use `ssl_conf_command`. Nginx added that directive in 1.19.4, so 1.18 rejects it and will not start. Ubuntu 24.04's nginx package is 1.24 and has the directive.
+
 ## Installation and Configuration
 
 1. Install Nginx
@@ -111,11 +113,40 @@ certbot renew --dry-run
 
 6. Require TLS 1.3 and AES-256
 
-Certbot's `options-ssl-nginx.conf` still allows TLS 1.2, and `ssl-dhparams.pem` is a 2048-bit Diffie-Hellman file. Static RSA key transport and that finite-field group are TLS 1.2 features. NSA CNSA 2.0 uses TLS 1.3 and AES-256. Add this inside the port 443 `server` block after the Certbot include:
+The server block Certbot writes includes `/etc/letsencrypt/options-ssl-nginx.conf` in that same `server`. That file sets `ssl_protocols TLSv1.2 TLSv1.3`. `ssl_dhparam` points at a 2048-bit Diffie-Hellman file, which TLS 1.2 uses and TLS 1.3 does not. Static RSA key transport is also TLS 1.2.
+
+nginx ORs every `ssl_protocols` value in one server, including lines pulled in by `include`. A second `ssl_protocols TLSv1.3;` under the include keeps TLS 1.2. Do not add `ssl_protocols` in the server block.
+
+Edit the single directive in the included file:
+
+```bash
+sudo sed -i -E 's/^[[:space:]]*ssl_protocols[[:space:]].*/ssl_protocols TLSv1.3;/' \
+  /etc/letsencrypt/options-ssl-nginx.conf
+grep -n ssl_protocols /etc/letsencrypt/options-ssl-nginx.conf
+```
+
+`grep` must print one line, `ssl_protocols TLSv1.3;`. After a certbot package upgrade, check that line again. The `ssl_dhparam` line can stay; it does not turn TLS 1.2 back on.
+
+`ssl_protocols` on a shared 443 address comes from the default server. This tutorial has one 443 server, and it includes that file.
+
+AES-256 for TLS 1.3 is `ssl_conf_command Ciphersuites TLS_AES_256_GCM_SHA384;`. Check the build before adding it:
+
+```bash
+nginx -v
+```
+
+Add the line in the 443 server, after the Certbot include, only when that version is 1.19.4 or newer (Ubuntu 24.04 apt nginx is 1.24):
 
 ```nginx
-ssl_protocols TLSv1.3;
 ssl_conf_command Ciphersuites TLS_AES_256_GCM_SHA384;
 ```
 
-Do not set `ssl_ecdh_curve` to a classical-only list. On NGINX linked with OpenSSL 3.5 or later (`nginx:1.30.8-trixie`), the default group list starts with the hybrid `X25519MLKEM768` from RFC 10024. A classical-only curve line turns that hybrid off. Naming `X25519MLKEM768` on OpenSSL 3.0 or older keeps NGINX from starting. RSA certificates are not post-quantum; this step moves the key exchange.
+Ubuntu 20.04 and 22.04 apt nginx is 1.18. Do not add `ssl_conf_command` there. `nginx -t` fails with an unknown directive and nginx does not start. TLS 1.3-only from the options file still applies. OpenSSL's TLS 1.3 defaults on that build include `TLS_AES_256_GCM_SHA384` and also AES-128-GCM and ChaCha20; 1.18 cannot drop the other two.
+
+Ubuntu 22.04 can load a nginx that has the directive from the official stable packages: [nginx.org Ubuntu packages](https://nginx.org/en/linux_packages.html#Ubuntu). Those packages read `/etc/nginx/conf.d/*.conf`, not `sites-enabled`, so move the server file before `nginx -t`. Ubuntu 20.04 is not in that package list. After `nginx -v` reports 1.19.4 or newer, add the cipher line above. Then:
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Do not set `ssl_ecdh_curve` to a classical-only list. On nginx linked with OpenSSL 3.5 or later, the default group list starts with the hybrid `X25519MLKEM768` (RFC 10024). Ubuntu 20.04, 22.04, and 24.04 apt builds are older than OpenSSL 3.5, so they do not offer that group. Naming `X25519MLKEM768` on those builds keeps nginx from starting. RSA certificates are not post-quantum; this step moves the key exchange.
