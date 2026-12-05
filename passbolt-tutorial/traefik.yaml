@@ -8,7 +8,7 @@ providers:
     endpoint: 'unix:///var/run/docker.sock'
     watch: true
     exposedByDefault: false
-    swarmMode: false
+    # Traefik v3 has no docker.swarmMode field. Swarm uses the swarm provider.
   file:
     directory: /etc/traefik/conf/
     watch: true
@@ -33,7 +33,9 @@ certificatesResolvers:
       email: mail@domain.tld
       storage: /shared/acme.json
       caServer: 'https://acme-v02.api.letsencrypt.org/directory'
-      keyType: EC256
+      # P-384 is the CNSA 1.0 bridge. It is not post-quantum.
+      # Traefik ACME keyType has no ML-DSA. Do not use EC256 or RSA2048.
+      keyType: EC384
       dnsChallenge:
         provider: cloudflare
         resolvers:

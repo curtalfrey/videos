@@ -108,3 +108,14 @@ server {
 ```bash
 certbot renew --dry-run
 ```
+
+6. Require TLS 1.3 and AES-256
+
+Certbot's `options-ssl-nginx.conf` still allows TLS 1.2, and `ssl-dhparams.pem` is a 2048-bit Diffie-Hellman file. Static RSA key transport and that finite-field group are TLS 1.2 features. NSA CNSA 2.0 uses TLS 1.3 and AES-256. Add this inside the port 443 `server` block after the Certbot include:
+
+```nginx
+ssl_protocols TLSv1.3;
+ssl_conf_command Ciphersuites TLS_AES_256_GCM_SHA384;
+```
+
+Do not set `ssl_ecdh_curve` to a classical-only list. On NGINX linked with OpenSSL 3.5 or later (`nginx:1.30.8-trixie`), the default group list starts with the hybrid `X25519MLKEM768` from RFC 10024. A classical-only curve line turns that hybrid off. Naming `X25519MLKEM768` on OpenSSL 3.0 or older keeps NGINX from starting. RSA certificates are not post-quantum; this step moves the key exchange.

@@ -130,12 +130,14 @@ certificatesResolvers:
       email: yourname@domain.tld
       storage: /shared/acme.json
       caServer: 'https://acme-v02.api.letsencrypt.org/directory'
-      keyType: EC256
+      keyType: EC384
       httpChallenge:
         entryPoint: web
       tlsChallenge: {}
 ...
 ```
+
+`EC384` is the CNSA 1.0 certificate bridge. It is not post-quantum. Traefik's ACME `keyType` has no ML-DSA option. Do not use `EC256` or `RSA2048`. RSA is not post-quantum.
 
 ### (Optional) Avoid conflicts with other containers
 
@@ -179,7 +181,7 @@ certificatesResolvers:
       email: yourname@domain.tld
       storage: /shared/acme.json
       caServer: 'https://acme-v02.api.letsencrypt.org/directory'
-      keyType: EC256
+      keyType: EC384
       dnsChallenge:
         provider: cloudflare
         resolvers:
