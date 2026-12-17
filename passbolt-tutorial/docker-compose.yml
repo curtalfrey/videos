@@ -45,7 +45,7 @@ services:
       traefik.http.routers.passbolt-https.tls.certresolver: "cloudflare"
 
   traefik:
-    image: traefik:2.6
+    image: traefik:v3.8.0
     restart: always
     ports:
       - 80:80

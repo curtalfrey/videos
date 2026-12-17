@@ -1,0 +1,12 @@
+tls:
+  options:
+    default:
+      minVersion: VersionTLS13
+      sniStrict: true
+      # RFC 10024 hybrid key exchange. Final names, not draft Kyber.
+      # Listing only classical curves disables the hybrid Traefik v3.8 offers by default.
+      # SecP384r1MLKEM1024 carries CNSA 2.0 ML-KEM-1024.
+      curvePreferences:
+        - X25519MLKEM768
+        - SecP256r1MLKEM768
+        - SecP384r1MLKEM1024
